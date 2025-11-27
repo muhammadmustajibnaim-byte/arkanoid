@@ -1,0 +1,232 @@
+#include <iostream>
+#include <conio.h>
+#include <windows.h>
+#include <fstream>
+
+using namespace std;
+
+struct bolaa {
+    int x, y;
+    int dx, dy;
+};
+struct pemain {
+    string nama;
+    int skor;
+};
+
+bool selesai;
+const int p = 20;
+const int l = 15; 
+int skorr;
+int map[l][p];
+int board;
+int lboard = 5;
+bolaa bola;
+
+void hkursor(){
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    CONSOLE_CURSOR_INFO c;
+    c.dwSize = 100;
+    c.bVisible = FALSE;
+    SetConsoleCursorInfo(h, &c);
+}
+
+void gotoxy(int x, int y){
+    COORD crd;
+    crd.X = x;
+    crd.Y = y;
+    SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), crd);
+}
+
+void menu(){
+    system("cls");
+    hkursor();
+    cout<<"===== Game pecah balok (Akanoid) ======"<<endl;
+    cout<<"======== tekan a/A untuk kanan ========"<<endl;
+    cout<<"======== tekan d/D untuk kiri ========"<<endl;
+    cout<<"======== tekan x/X untuk keluar ======="<<endl;
+    cout<<"---- Ingin bermain? tekan z/Z sekarang! ----"<<endl;
+}
+
+void setup(){
+    system("cls");
+    selesai = false;
+    skorr = 0;
+    bola.x = p/2;
+    bola.y = l-2;
+    bola.dx = 1;
+    bola.dy = -1;
+    board = p/2 - 2;
+    
+    // Kosongkan semua map dulu
+    for(int i=0;i<l;i++){
+        for(int j=0;j<p;j++){
+            map[i][j] = 0;
+        }
+    }
+    
+    // Hanya taruh brick di tile yang accessible secara diagonal
+    // Dari posisi awal bola (p/2, l-2), tile yang accessible punya (x+y) genap/ganjil sama
+    int start_parity = (bola.x + bola.y) % 2; // 0 atau 1
+    
+    for(int i=0;i<l;i++){
+        for(int j=0;j<p;j++){
+            // Hanya taruh brick di baris atas dan di tile dengan parity sama
+            if(i > 0 && i < 5 && (i + j) % 2 == start_parity){
+                map[i][j] = 1;
+            }
+        }
+    }
+}
+
+void draw(){
+    gotoxy(0,0);
+    cout << "Skor kamu : " << skorr << "\n";
+    for(int i=0;i<p+2;i++) cout << "#";
+    cout << "\n";
+    for(int i=0;i<l;i++){
+        for(int j=0;j<p;j++){
+            if(j==0) cout << "#";
+            if(i==bola.y && j==bola.x){
+                cout << "O";
+            }
+            else if(i==l-1 && j>=board && j<board+lboard){
+                cout << "=";
+            }
+            else if(map[i][j]==1){
+                cout << "+";
+            }
+            else {
+                cout << " ";
+            }
+            if(j==p-1) cout << "#";
+        }
+        cout << "\n";
+    }
+    for(int i=0;i<p+2;i++) cout << "#";
+    cout << "\n";
+}
+
+void input(){
+    if(_kbhit()){
+        char t = _getch();
+        if(t=='a' || t=='A'){
+            if(board > 0) board--;
+        }
+        if(t=='d' || t=='D'){
+            if(board < p-lboard) board++;
+        }
+        if(t=='x' || t=='X'){
+            selesai = true;
+        }
+    }
+}
+
+void logika(){
+    bola.x += bola.dx;
+    bola.y += bola.dy;
+    if(bola.x <= 0 || bola.x >= p-1) bola.dx *= -1;
+    if(bola.y <= 0) bola.dy *= -1;
+    if(bola.y == l-1){
+        if(bola.x >= board && bola.x <= board + lboard){
+            bola.dy *= -1;
+        } else {
+            selesai = true;
+        }
+    }
+    if(bola.y >= 0 && bola.y < l && bola.x >= 0 && bola.x < p){
+        if(map[bola.y][bola.x] == 1){
+            map[bola.y][bola.x] = 0;
+            skorr += 10;
+            bola.dy *= -1;
+        }
+    }
+}
+
+bool cekBrickHabis() {
+    for(int i = 0; i < l; i++) {
+        for(int j = 0; j < p; j++) {
+            if(map[i][j] == 1) {
+                return false; // Masih ada brick
+            }
+        }
+    }
+    return true; // Semua brick habis
+}
+
+void tampilkanHasil(bool menang) {
+    system("cls");
+    string nama;
+    
+    if(menang) {
+        cout << "\nSELAMAT! KAMU MENANG!" << endl;
+    } else {
+        cout << "\nKamu Kalah!" << endl;
+    }
+    
+    cout << "Skor akhir: " << skorr << endl;
+    cout << "Masukkan nama kamu : ";
+    cin >> nama;
+    
+    ofstream out("peringkat.txt", ios::app);
+    out << nama << " " << skorr << endl;
+    out.close();
+    
+    ifstream in("peringkat.txt");
+    pemain p[100];
+    int n = 0;
+    while(in >> p[n].nama >> p[n].skor){
+        n++;
+    }
+    in.close();
+    
+    for(int i=0;i<n;i++){
+        for(int j=0;j<n-1;j++){
+            if(p[j].skor < p[j+1].skor){
+                pemain t = p[j];
+                p[j] = p[j+1];
+                p[j+1] = t;
+            }
+        }
+    }
+    
+    cout << "\n--- Papan peringkat ---\n";
+    for(int i=0;i<n;i++){
+        cout << i+1 << ". " << p[i].nama << " - " << p[i].skor << "\n";
+    }
+    cout << "\nMain lagi? tekan f/F";
+}
+
+int main(){
+    char lagi;
+    do {
+        menu();
+        char k = ' ';
+        while(k!='z' && k!='Z' && k!='x' && k!='X'){
+            if(_kbhit()) k = _getch();
+        }
+        if(k == 'x' || k == 'X'){
+            system("cls"); 
+            cout << "   Yahhh, kecewa berat. Sampai jumpa lagi!   "<<endl;
+            return 0; 
+        }
+        setup();
+        while(!selesai){
+            draw();
+            input();
+            logika();
+            
+            if(cekBrickHabis()) {
+                tampilkanHasil(true);  // Menang
+                break;
+            }
+            Sleep(1000);
+        }
+        if(!cekBrickHabis() && selesai) {
+            tampilkanHasil(false); // Kalah
+        }
+        
+        lagi = _getch();
+    } while(lagi=='f' || lagi=='F');
+    return 0;
+}
